@@ -173,6 +173,11 @@ function usual(&$out) {
 	//print_r($this);
 	$changeconn = gr('changeconn');
 	if($changeconn){
+		global $session;
+		if(empty($session->data['AUTHORIZED'])){ // control panel login is required
+			http_response_code(403);
+			exit;
+		}
 		header("HTTP/1.0: 200 OK\n");
 		header('Content-Type: application/json');
 		$id = gr('id');
@@ -180,7 +185,6 @@ function usual(&$out) {
 		echo '{"state":'.(int)$state.'}';
 		exit;
 	}
- $this->admin($out);
 }
 
 
@@ -188,7 +192,7 @@ function api($params) {
     $id = $params['id'];
 	if(!isset($params['path'])) $params['path'] = '';
     if ($this->isIP($id)) {
-        $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.$id.'"');
+        $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($id).'"');
     } else {
         $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.(int)$id.'"');
     }
@@ -215,7 +219,7 @@ function api($params) {
  }
  
  function info_keenetic_devices(&$out, $id) {
-	$rec = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.$id.'"');
+	$rec = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.(int)$id.'"');
 	$router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$rec['ROUTER_ID'].'"');
 	$track_device = gr('track_device');
 	if($track_device){
@@ -269,7 +273,7 @@ function api($params) {
 	else{
 		if($router['MWS']) $mws =  '"mws": {"member": {}}, ';
 		else $mws = "";
-		$data = $this->getdata($router, '', '{"show": {'.$mws.'"ip": {"hotspot": {"mac": "'.$rec['MAC'].'"}}, "interface": {}}}');
+		$data = $this->getdata($router, '', '{"show": {'.$mws.'"ip": {"hotspot": {"mac": '.$this->jstr($rec['MAC']).'}}, "interface": {}}}');
 		$host = $data['show']['ip']['hotspot']['host'][0];
 		$interfaces = $router['MWS'] ? $data['show']['mws']['member'] : "";
 		$wifies = $data['show']['interface'];
@@ -309,7 +313,7 @@ function api($params) {
 * @access public
 */
  function delete_keenetic_routers($id) {
-  $rec=SQLSelectOne("SELECT * FROM keenetic_routers WHERE ID='$id'");
+  $rec=SQLSelectOne("SELECT * FROM keenetic_routers WHERE ID='".(int)$id."'");
   $this->delete_class($rec['TITLE']); //удаляем класс
   SQLExec("DELETE FROM keenetic_routers WHERE ID='".$rec['ID']."'");
   $properties = SQLSelect("SELECT * FROM keenetic_devices WHERE ROUTER_ID='".$rec['ID']."' AND LINKED_OBJECT != '' AND LINKED_PROPERTY != ''");
@@ -361,7 +365,7 @@ function api($params) {
 					$router['NEW_FIRMWARE'] = $firmware['firmware']['version'];
 					//Запрвшиваем ссылку на изменения в прошивке
 					$timeout = time() + 10; //Таймаут 10с
-					$link = $this->getdata($router,"webhelp/release-notes",'{"version": "'.$router['NEW_FIRMWARE'].'", "locale": "ru"}');
+					$link = $this->getdata($router,"webhelp/release-notes",'{"version": '.$this->jstr($router['NEW_FIRMWARE']).', "locale": "ru"}');
 					while(!isset($link['webhelp']['ru'][0]['href']) and $timeout > time()){
 						usleep(300);
 						$link = $this->getdata($router, "webhelp/release-notes");
@@ -623,7 +627,7 @@ function api($params) {
 							}
 							else{ //дополнительно запрашиваем статус устройства, если устройство подключено проводом (с ВайФай ложных срабатываний не наблюдалось)
 								if($value['TYPE_CONNECT'] == 0){
-									$device = $this->getdata($router, '', '{"show":{"ip":{"hotspot":{"mac":"'.$value['MAC'].'"}}}}');
+									$device = $this->getdata($router, '', '{"show":{"ip":{"hotspot":{"mac":'.$this->jstr($value['MAC']).'}}}}');
 									if(!$device) continue;
 									$device = $device['show']['ip']['hotspot']['host']['0'];
 									if(isset($device['link']) and $device['link'] == "up" and !empty($device['active'])){
@@ -928,7 +932,7 @@ function auth($ip, $login, $password){
 		$realm = $headers['x-ndm-realm'];
 	}
 	$pass = hash('sha256', $challenge.md5($login.':'.$realm.':'.$password));
-	$post = '{"login": "'. $login . '", "password": "' . $pass . '"}';		
+	$post = '{"login": '. $this->jstr($login) . ', "password": "' . $pass . '"}';		
 	curl_setopt($ch, CURLOPT_HTTPHEADER, Array('Content-Type: application/json;charset=UTF-8'));
 	curl_setopt($ch, CURLOPT_COOKIE, $cookies);
 	curl_setopt($ch, CURLOPT_POST, 1);
@@ -945,19 +949,19 @@ function auth($ip, $login, $password){
 }
  
 function command($id, $data, $save=false){
-	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.$id.'"');
-	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$id.'"');
+	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($id).'"');
+	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.(int)$id.'"');
 	$response = $this->getdata($router, '', $data, $save);
 	return $response;
 }
  
 function changeConnection($id, $state){
 	$str = 'true';
-	if(is_numeric($id)) $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE ID="'.$id.'"');
-	else $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE TITLE="'.$id.'"');
+	if(is_numeric($id)) $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE ID="'.(int)$id.'"');
+	else $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE TITLE="'.DBSafe($id).'"');
 	if(($state == 2 and !$connection['STATE']) or $state == 1) $str = 'false';
 	$router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$connection['ROUTER_ID'].'"');
-	$response = $this->getdata($router, '', '{"interface":{"'.$connection['CONN_ID'].'":{"up":{"no":'.$str.'}}}}', true);
+	$response = $this->getdata($router, '', '{"interface":{'.$this->jstr($connection['CONN_ID']).':{"up":{"no":'.$str.'}}}}', true);
 	$message = explode(":", $response['interface'][$connection['CONN_ID']]['up']['status'][0]['message']);
 	if($message[1] == " interface is up.") $status = true;
 	else if($message[1] == " interface is down.") $status = false;
@@ -967,25 +971,25 @@ function changeConnection($id, $state){
 }
  
 function reboot($id){
-	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.$id.'"');
-	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$id.'"');
+	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($id).'"');
+	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.(int)$id.'"');
 	$this->getdata($router, 'system/reboot', '{}');
 }
 
 function firmwareUpdate($id){
-	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.$id.'"');
-	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$id.'"');
+	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($id).'"');
+	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.(int)$id.'"');
 	$this->getdata($router, 'components/commit', '{}');
 }
 
 function wol($mac){
 	$oktets = explode(':', $mac);
-	if(count($oktets) != 6) $devices = SQLSelect('SELECT * FROM keenetic_devices WHERE TITLE="'.$mac.'"'); //если это не mac-адрес
-	else $devices = SQLSelect('SELECT * FROM keenetic_devices WHERE MAC="'.$mac.'"');
+	if(count($oktets) != 6) $devices = SQLSelect('SELECT * FROM keenetic_devices WHERE TITLE="'.DBSafe($mac).'"'); //если это не mac-адрес
+	else $devices = SQLSelect('SELECT * FROM keenetic_devices WHERE MAC="'.DBSafe($mac).'"');
 	if(count($devices) == 0) return false;
 	foreach($devices as $device){
 		$router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$device['ROUTER_ID'].'"');
-		$this->getdata($router, 'ip/hotspot/wake', '{"mac": "'.$device['MAC'].'"}');
+		$this->getdata($router, 'ip/hotspot/wake', '{"mac": '.$this->jstr($device['MAC']).'}');
 	}
 	return true;
 }
@@ -997,17 +1001,12 @@ function WriteLog($msg){
   }
    
 function isIP($address){
-	$port = strpos($address, ':');
-	if($port) $address = substr($address, 0, $port);
-	$oktets = explode('.', $address);
-	if(count($oktets) == 4){
-		$num = 1;
-		for($i=0; $i<4; $i++){
-			if(!is_numeric($oktets[$i])) $num = 0;
-		}
-		if($num) return true;
-	}
-	return false;
+	return (bool)preg_match('/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/', (string)$address);
+}
+
+// JSON string literal for commands sent to the router
+function jstr($value){
+	return json_encode((string)$value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 function parse_data($router, $host, $interfaces, $wifies){
@@ -1187,7 +1186,7 @@ function delete_object($name){
 	}
 }
 function delete_class($name){
-	$class_id = SQLSelectOne("SELECT ID FROM classes WHERE TITLE='".$name."'"); // удаляем класс
+	$class_id = SQLSelectOne("SELECT ID FROM classes WHERE TITLE='".DBSafe($name)."'"); // удаляем класс
 	if(isset($class_id)){
 		include_once(DIR_MODULES . "classes/classes.class.php");
 		$classes_module = new classes();
