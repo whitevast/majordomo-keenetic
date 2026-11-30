@@ -9,6 +9,7 @@
 //
 //
 class keenetic extends module {
+private $req_update = array(); // last poll time per router, kept in memory
 /**
 * keenetic
 *
@@ -322,7 +323,7 @@ function api($params) {
 	}
   SQLExec("DELETE FROM keenetic_devices WHERE ROUTER_ID='".$rec['ID']."'");
 	$connections = SQLSelect("SELECT * FROM keenetic_connections WHERE ROUTER_ID='".$rec['ID']."' AND LINKED_OBJECT != '' AND LINKED_PROPERTY != ''");
-	foreach($connectioms as $connection) {
+	foreach($connections as $connection) {
 		removeLinkedProperty($connection['LINKED_OBJECT'], $connection['LINKED_PROPERTY'], $this->name);
 	}
   SQLExec("DELETE FROM keenetic_connections WHERE ROUTER_ID='".$rec['ID']."'");
@@ -367,7 +368,7 @@ function api($params) {
 					$timeout = time() + 10; //Таймаут 10с
 					$link = $this->getdata($router,"webhelp/release-notes",'{"version": '.$this->jstr($router['NEW_FIRMWARE']).', "locale": "ru"}');
 					while(!isset($link['webhelp']['ru'][0]['href']) and $timeout > time()){
-						usleep(300);
+						usleep(300000);
 						$link = $this->getdata($router, "webhelp/release-notes");
 					}
 					$router['HREF_FW'] = $link['webhelp']['ru'][0]['href'] ?? "";
@@ -385,7 +386,7 @@ function api($params) {
  //$this->getConfig();
 	$routers = SQLSelect("SELECT * FROM keenetic_routers");
  	foreach($routers as $router){
-		if($router['REQ_PERIOD'] != 0 and time() - $router['REQ_UPDATE'] >= $router['REQ_PERIOD']){
+		if($router['REQ_PERIOD'] != 0 and time() - (isset($this->req_update[$router['ID']]) ? $this->req_update[$router['ID']] : 0) >= $router['REQ_PERIOD']){
 			$update_router = 0;
 			if($router['MWS']) $mws =  ', "mws": {"member": {}}';
 			else $mws = "";
@@ -486,9 +487,10 @@ function api($params) {
 							$this->WriteLog("Ошибка в коде: ".$code);
 							registerError('Keenetic', "Error in code: " . $code. PHP_EOL . PHP_EOL . $errors . PHP_EOL);
 						}
-						else eval($code);
+						else { try { eval($code); } catch (Throwable $e) { registerError('Keenetic', 'Error in code: ' . $e->getMessage()); } }
 				}
 				//Соединения
+				$connections = array(); // reset, otherwise taken from the previous router
 				if($getdata['show']['system']['uptime'] > 180){ //если после загрузки роутера прошло более трех минут
 					$connectionindb = SQLSelect("SELECT * FROM keenetic_connections WHERE ROUTER_ID='".$router['ID']."'");
 					$connections = [];
@@ -500,6 +502,7 @@ function api($params) {
 					}
 					//dprint($connections,0);
 					foreach($connectionindb as $connection){
+						$update = 0;
 						if(isset($connections[$connection['CONN_ID']])){
 							$connid = $connection['CONN_ID'];
 							if($connection['TITLE'] != $connections[$connid]['description']){
@@ -535,7 +538,7 @@ function api($params) {
 									$this->WriteLog("Ошибка в коде: ".$code);
 									registerError('Keenetic', "Error in code: " . $code. PHP_EOL . PHP_EOL . $errors . PHP_EOL);
 								}
-								else eval($code);
+								else { try { eval($code); } catch (Throwable $e) { registerError('Keenetic', 'Error in code: ' . $e->getMessage()); } }
 								$update = 1;
 							}
 							if($update){
@@ -562,15 +565,20 @@ function api($params) {
 						$newconn['TYPE'] = $connection['type'] ?? '';
 						$newconn['UPDATED'] = date('Y-m-d H:i:s');
 						SQLInsert('keenetic_connections', $newconn);
-						$this->WriteLog("Подключение ".$connection['TITLE']." добавлено на ".$router['TITLE'].".");
+						$this->WriteLog("Подключение ".$newconn['TITLE']." добавлено на ".$router['TITLE'].".");
 					}
 				}
 				
 				
 				//Предобработка списка устройств
-				$devices = $getdata['show']['ip']['hotspot']['host'];
+				$devices = isset($getdata['show']['ip']['hotspot']['host']) ? $getdata['show']['ip']['hotspot']['host'] : null;
+				$devices_ok = true;
+				$devmac = array();
 				if(!is_array($devices)) {
-					$this->WriteLog($devices);
+					// no host list in the reply: skip devices, otherwise all of them would be deleted from DB
+					$this->WriteLog("Список устройств от ".$router['TITLE']." не получен, обработка устройств пропущена.");
+					$devices = array();
+					$devices_ok = false;
 				}
 				foreach ($devices as $valuedev){
 					if($valuedev['name'] == "") $valuedev['name'] = $valuedev['hostname'];
@@ -590,7 +598,7 @@ function api($params) {
 					$devmac[$valuedev['mac']] = $valuedev;
 				}				
 				//Проверка изменений
-				$devicesindb = SQLSelect("SELECT ID, ROUTER_ID, TITLE, MAC, IP, STATUS, TYPE_CONNECT, REGISTERED, TRACK, SCRIPT, LINKED_OBJECT, LINKED_PROPERTY, LINKED_METHOD, UPDATED FROM keenetic_devices WHERE ROUTER_ID='".$router['ID']."'");
+				$devicesindb = !$devices_ok ? array() : SQLSelect("SELECT ID, ROUTER_ID, TITLE, MAC, IP, STATUS, TYPE_CONNECT, REGISTERED, TRACK, SCRIPT, LINKED_OBJECT, LINKED_PROPERTY, LINKED_METHOD, UPDATED FROM keenetic_devices WHERE ROUTER_ID='".$router['ID']."'");
 				foreach ($devicesindb as $value){ //Если устройство из БД есть в устройствах, отданных роутером
 					if(isset($devmac[$value['MAC']])){ //
 						if($value['TRACK']){
@@ -653,7 +661,7 @@ function api($params) {
 								$this->WriteLog("Ошибка в коде: ".$code);
 								registerError('Keenetic', "Error in code: " . $code. PHP_EOL . PHP_EOL . $errors . PHP_EOL);
 							}
-							else eval($code);
+							else { try { eval($code); } catch (Throwable $e) { registerError('Keenetic', 'Error in code: ' . $e->getMessage()); } }
 							
 						}
 						if($log != ""){
@@ -677,7 +685,7 @@ function api($params) {
 					$new['TITLE'] = $value['name'];
 					$new['MAC'] = $value['mac'];
 					$new['IP'] = $value['ip'];
-					$new['STATUS'] = (int)$value['active'];
+					$new['STATUS'] = (int)$value['link'];
 					$new['REGISTERED'] = (int)$value['registered'];
 					if(isset($value['ap']) or isset($value['mws']))	$new['TYPE_CONNECT'] = 1;
 					else $new['TYPE_CONNECT'] = 0;
@@ -694,10 +702,12 @@ else{ //если устройство отключилось от сети;
 				}
 				unset($devmac);
 			}
-			if($update_router) $router['UPDATED'] = date('Y-m-d H:i:s');
-			unset($router['COOKIES']);
-			$router['REQ_UPDATE'] = time();
-			SQLUpdate('keenetic_routers', $router);
+			$this->req_update[$router['ID']] = time();
+			if($update_router){ // write to DB only when something has changed
+				$router['UPDATED'] = date('Y-m-d H:i:s');
+				unset($router['COOKIES']);
+				SQLUpdate('keenetic_routers', $router);
+			}
 		}
 	}
  }
@@ -853,12 +863,14 @@ $this->setProperty("rssi", $params["RSSI"]);';
  
 EOD;
   parent::dbInstall($data);
+  // fix the broken default script of the "Internet" record ("el		e if	(" instead of "else if (")
+  SQLExec("UPDATE keenetic_devices SET SCRIPT=REPLACE(SCRIPT, 'el\t\te if\t(', 'else if (') WHERE MAC='0.0.0.0.0.0'");
  }
 // --------------------------------------------------------------------
 
 /////////////////////////My_functions//////////////////////////////////
 
- function getdata($router, $path = "", $data = "", $save = false){
+ function getdata($router, $path = "", $data = "", $save = false, $retry = true){
 	$ip = $router['ADDRESS'];
 	$login = $router['LOGIN'];
 	$password = $router['PASSWORD'];
@@ -881,13 +893,14 @@ EOD;
 	curl_close($ch);
 	if (!$html) return false;
 	if($http_code == 401 or $http_code == 403){
-		$cookies = $this->auth($ip, $login, $password);
+		$cookies = $retry ? $this->auth($ip, $login, $password) : false; // re-auth only once
 		if($cookies != -1 and $cookies != false){
-			$array = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.$ip.'"');
+			$array = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($ip).'"');
+			if(!isset($array['ID'])) $array = $router; // router is not saved yet
 			$array['COOKIES'] = $cookies;
 			$array['UPDATED'] = date('Y-m-d H:i:s');
-			$result = SQLUpdate('keenetic_routers', $array); //обновляем куки в базе
-			$html = $this->getdata($array, $path, $data); //повторяем запрос
+			if(isset($array['ID'])) $result = SQLUpdate('keenetic_routers', $array); //обновляем куки в базе
+			$html = $this->getdata($array, $path, $data, $save, false); //повторяем запрос
 			return $html;
 		} else {
 		$this->WriteLog("Ошибка отправки даных. http код: " . $http_code);
@@ -910,6 +923,8 @@ function auth($ip, $login, $password){
 	$ch = curl_init($prefix.$ip.'/auth');
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 	curl_setopt($ch, CURLOPT_HEADER, true);
+	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+	curl_setopt($ch, CURLOPT_TIMEOUT, 10);
 	//curl_setopt($ch, CURLOPT_NOBODY);
 	curl_setopt($ch, CURLOPT_COOKIE, $cookies);
 	$html = curl_exec($ch);
@@ -956,15 +971,18 @@ function command($id, $data, $save=false){
 }
  
 function changeConnection($id, $state){
+	$status = null;
 	$str = 'true';
 	if(is_numeric($id)) $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE ID="'.(int)$id.'"');
 	else $connection = SQLSelectOne('SELECT * FROM keenetic_connections WHERE TITLE="'.DBSafe($id).'"');
 	if(($state == 2 and !$connection['STATE']) or $state == 1) $str = 'false';
+	if(!isset($connection['ID'])) return false;
 	$router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.$connection['ROUTER_ID'].'"');
 	$response = $this->getdata($router, '', '{"interface":{'.$this->jstr($connection['CONN_ID']).':{"up":{"no":'.$str.'}}}}', true);
 	$message = explode(":", $response['interface'][$connection['CONN_ID']]['up']['status'][0]['message']);
 	if($message[1] == " interface is up.") $status = true;
 	else if($message[1] == " interface is down.") $status = false;
+	if($status === null) return (bool)$connection['STATE']; // no answer from the router, keep the state
 	$connection['STATE'] = (int)$status;
 	SQLUpdate('keenetic_connections', $connection);
 	return $status;
@@ -1051,6 +1069,8 @@ function parse_data($router, $host, $interfaces, $wifies){
 }
 
 function backupWAN($interface){
+	$iifaces = $priority = $siface = array();
+	if(!is_array($interface)) $interface = array();
 	$i=0;
 	foreach($interface as $iface){
 		if(isset($iface['global']) and $iface['global'] == "true"){
@@ -1067,7 +1087,7 @@ function backupWAN($interface){
 		}
 	}
 	$total = count($siface);
-	$array['STATE'] = 0;
+	$array = array('STATE'=>0, 'NAME'=>'', 'UPTIME'=>0, 'IP'=>'', 'WAN'=>0);
 	for($i = 0; $i<$total; $i++){
 		if($siface[$i]['connected'] == 'yes'){
 			if($siface[$i]['defaultgw']){
@@ -1156,12 +1176,12 @@ function dsCrypt($input,$decrypt=false) {
                 if ($decrypt) {
                     if ($symb1===strval($s2[$i][$j]) ) $a1=array($i,$j);
                     if ($symb2===strval($s1[$i][$j]) ) $a2=array($i,$j);
-                    if (!empty($symbl) && $symbl===strval($s2[$i][$j])) $al=array($i,$j);
+                    if ($symbl!=='' && $symbl===strval($s2[$i][$j])) $al=array($i,$j);
                 }
                 else {
                     if ($symb1===strval($s1[$i][$j]) ) $a1=array($i,$j);
                     if ($symb2===strval($s2[$i][$j]) ) $a2=array($i,$j);
-                    if (!empty($symbl) && $symbl===strval($s1[$i][$j])) $al=array($i,$j);
+                    if ($symbl!=='' && $symbl===strval($s1[$i][$j])) $al=array($i,$j);
                 }
             }
         }
@@ -1171,8 +1191,8 @@ function dsCrypt($input,$decrypt=false) {
         }
         $o[] = $symbn1.$symbn2;
     }
-    if (!empty($symbl) && sizeof($al)) // last symbol
-        $o[] = $decrypt ? $s1[$al[1]][$al[0]] : $s2[$al[1]][$al[0]];
+    if ($symbl!=='') // last symbol; kept as is when it is not in the squares
+        $o[] = sizeof($al) ? ($decrypt ? $s1[$al[1]][$al[0]] : $s2[$al[1]][$al[0]]) : $symbl;
     return implode('',$o);
 }
 

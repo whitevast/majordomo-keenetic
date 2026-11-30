@@ -74,17 +74,17 @@
 				$inet['TITLE'] = "Интернет";
 				$inet['MAC'] = "0.0.0.0.0.0";
 				$inet['IP'] = "0.0.0.0";
-				$inet['STATUS'] = $data['internet']['status']['internet'];
+				$inet['STATUS'] = !empty($data['internet']['status']['internet']) ? 1 : 0;
 				$inet['TYPE_CONNECT'] = 0;
 				$inet['REGISTERED'] = 1;
 				$inet['ROUTER_ID'] = $rec['ID'];
 				$inet['SCRIPT'] ='if(!$status){ //если интернет исчез;
 			
 }			
-el		e if	($status == 1){ //если интернет есть и активно основное подключение;
+else if ($status == 1){ //если интернет есть и активно основное подключение;
 			
 }			
-el		e if	($status > 1){ //если интернет есть и активно резервное подключение;
+else if ($status > 1){ //если интернет есть и активно резервное подключение;
 			
 }';
 				$inet['UPDATED'] = date('Y-m-d H:i:s');
@@ -151,7 +151,7 @@ el		e if	($status > 1){ //если интернет есть и активно �
       if ($properties[$i]['LINKED_OBJECT'] && $properties[$i]['LINKED_PROPERTY']) {
        addLinkedProperty($properties[$i]['LINKED_OBJECT'], $properties[$i]['LINKED_PROPERTY'], $this->name);
 	   	   //Сразу запишем в свойство текущее значение
-	   setGlobal($properties[$i]['LINKED_OBJECT'].".".$properties[$i]['LINKED_PROPERTY'], $properties[$i]['STATUS']);
+	   setGlobal($properties[$i]['LINKED_OBJECT'].".".$properties[$i]['LINKED_PROPERTY'], $properties[$i]['STATUS'], array($this->name=>1), $this->name);
       }
      }
    }
@@ -194,7 +194,7 @@ el		e if	($status > 1){ //если интернет есть и активно �
       if ($properties[$i]['LINKED_OBJECT'] && $properties[$i]['LINKED_PROPERTY']) {
        addLinkedProperty($properties[$i]['LINKED_OBJECT'], $properties[$i]['LINKED_PROPERTY'], $this->name);
 	   //Сразу запишем в свойство текущее значение
-	   setGlobal($properties[$i]['LINKED_OBJECT'].".".$properties[$i]['LINKED_PROPERTY'], $properties[$i]['STATUS']);
+	   setGlobal($properties[$i]['LINKED_OBJECT'].".".$properties[$i]['LINKED_PROPERTY'], $properties[$i]['STATUS'], array($this->name=>1), $this->name);
       }
 	  $code = gr('code');
 	  if($rec['CNCT_SCRIPT'] != $code){
