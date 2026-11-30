@@ -6,7 +6,7 @@
    $out['CONTROLPANEL']=1;
   }
   $table_name='keenetic_routers';
-  $rec=SQLSelectOne("SELECT * FROM $table_name WHERE ID='$id'");
+  $rec=SQLSelectOne("SELECT * FROM $table_name WHERE ID='".(int)$id."'");
   if ($this->tab=='') {
 	if ($rec['STATUS'] and $rec['FIRMWARE'] != $rec['NEW_FIRMWARE']) $rec['UPDATE'] = 1;
 	$rec['PASSWORD'] = $this->dsCrypt($rec['PASSWORD'], true);
@@ -33,7 +33,7 @@
 		else $out['ERR_ALERT']="Введите пароль";
 		$ok=0;
 		}
-		if(!isset($rec['ID']) and isset(SQLSelectOne("SELECT * FROM $table_name WHERE TITLE='".$rec['TITLE']."'")['ID'])){
+		if(!isset($rec['ID']) and isset(SQLSelectOne("SELECT * FROM $table_name WHERE TITLE='".DBSafe($rec['TITLE'])."'")['ID'])){
 			$out['ERR_ALERT']="Роутер с именем \"".$rec['TITLE']."\" уже существует в системе. Выберите другое имя.";
 			$ok=0;
 		}
@@ -104,22 +104,22 @@ el		e if	($status > 1){ //если интернет есть и активно �
    $new_id=0;
    $wol_id = gr('wol_id');
    if ($wol_id) {
-    $device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.$wol_id.'"');
+    $device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.(int)$wol_id.'"');
     $this->wol($device['MAC']);
    }
    $register_id = gr('register_id');
    if ($register_id) {
-    $device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.$register_id.'"');
-	$this->getdata($rec, 'known/host', '{"mac": "'.$device['MAC'].'", "name": "'.$device['TITLE'].'"}', 1);
+    $device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.(int)$register_id.'"');
+	$this->getdata($rec, 'known/host', '{"mac": '.$this->jstr($device['MAC']).', "name": '.$this->jstr($device['TITLE']).'}', 1);
    }
    $delete_id = gr('delete_id');
    if ($delete_id) {
-	$device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.$delete_id.'"');
-	$this->getdata($rec, 'known/host', '{"mac": "'.$device['MAC'].'", "no": "true"}', 1);
+	$device = SQLSelectOne('SELECT * FROM keenetic_devices WHERE ID="'.(int)$delete_id.'"');
+	$this->getdata($rec, 'known/host', '{"mac": '.$this->jstr($device['MAC']).', "no": "true"}', 1);
     SQLExec("DELETE FROM keenetic_devices WHERE ID='".(int)$delete_id."'");
    }
    $sortby = gr('sortby');
-   if ($sortby) $sort = $sortby;
+   if ($sortby) $sort = preg_replace('/[^\w ]/', '', $sortby);
    else $sort = "ID";
    $properties=SQLSelect("SELECT * FROM keenetic_devices WHERE ROUTER_ID='".$rec['ID']."' ORDER BY ".$sort);
    $total=count($properties);
@@ -143,7 +143,7 @@ el		e if	($status > 1){ //если интернет есть и активно �
       }
       SQLUpdate('keenetic_devices', $properties[$i]);
 	  if ($old_title != $properties[$i]['TITLE']){
-		  $this->getdata($rec, 'known/host', '{"mac": "'.$properties[$i]['MAC'].'", "name": "'.$properties[$i]['TITLE'].'"}', 1);
+		  $this->getdata($rec, 'known/host', '{"mac": '.$this->jstr($properties[$i]['MAC']).', "name": '.$this->jstr($properties[$i]['TITLE']).'}', 1);
 	  }
       if ($old_linked_object && $old_linked_object!=$properties[$i]['LINKED_OBJECT'] || $old_linked_property && $old_linked_property!=$properties[$i]['LINKED_PROPERTY']) {
        removeLinkedProperty($old_linked_object, $old_linked_property, $this->name);
@@ -155,13 +155,15 @@ el		e if	($status > 1){ //если интернет есть и активно �
       }
      }
    }
+   // names come from the network, escape them for output
+   foreach($properties as $k=>$v) foreach(array('TITLE','IP','MAC','ADDRESS','TYPE') as $f) if(isset($v[$f])) $properties[$k][$f] = htmlspecialchars($v[$f]);
    $out['PROPERTIES']=$properties;  
   }
   
   // Вкладка соединения
   if ($this->tab=='cnct') {
    $sortby = gr('sortby');
-   if ($sortby) $sort = $sortby;
+   if ($sortby) $sort = preg_replace('/[^\w ]/', '', $sortby);
    else $sort = "ID";
    $change = gr('change');
    if ($change) {
@@ -203,6 +205,8 @@ el		e if	($status > 1){ //если интернет есть и активно �
      }
    }
    $out['SCRIPT'] = $rec['CNCT_SCRIPT'];
+   // names come from the network, escape them for output
+   foreach($properties as $k=>$v) foreach(array('TITLE','IP','MAC','ADDRESS','TYPE') as $f) if(isset($v[$f])) $properties[$k][$f] = htmlspecialchars($v[$f]);
    $out['PROPERTIES']=$properties;  
   }
   
@@ -210,14 +214,14 @@ el		e if	($status > 1){ //если интернет есть и активно �
 if ($this->tab=='dns') {
 	$delete_domain = gr('delete_domain');
 	if ($delete_domain) {
-		$this->getdata($rec, 'ip/host', '{"domain": "'.$delete_domain.'", "no": "true"}', 1);
+		$this->getdata($rec, 'ip/host', '{"domain": '.$this->jstr($delete_domain).', "no": "true"}', 1);
 		$this->WriteLog('Из DNS удален домен: '.$delete_domain);
 	}
 	if ($this->mode=='update') {
 		$ok = 1;
 		$domain = gr('title_new');
 		$ip = gr('ip_new');
-		$resp = $this->getdata($rec, 'ip/host', '{"domain": "'.$domain.'", "address": "'.$ip.'"}', 1);
+		$resp = $this->getdata($rec, 'ip/host', '{"domain": '.$this->jstr($domain).', "address": '.$this->jstr($ip).'}', 1);
 		//print_r($resp);
 		if($resp['status']['0']['status'] == "error"){
 			$ok = 0;
