@@ -915,9 +915,10 @@ EOD;
 	return json_decode($html, true);
  }
  
-function auth($ip, $login, $password){
+function auth($ip, $login, $password, $ndw4 = true){
 	$prefix = "http://";
 	$cookies = "";
+	$crypted = $password;
 	$password = $this->dsCrypt($password, true);
 	if(!$this->isIP($ip))$prefix = "https://";
 	$ch = curl_init($prefix.$ip.'/auth');
@@ -930,6 +931,13 @@ function auth($ip, $login, $password){
 	$html = curl_exec($ch);
 	preg_match_all('/^Set-Cookie:\s*([^;]*)/mi', $html, $matches); //вытаскиваем куки
 	$cookies = $matches['1']['0']; //сохраняем куки
+	if($ndw4 and preg_match('/^WWW-Authenticate:[^\r\n]*x-ndw4-interactive\b([^\r\n]*)/mi', $html, $matches)){
+		$endpoint = preg_match('#endpoint="(/(?!/)[\w.~/-]*)"#', $matches[1], $matches) ? $matches[1] : '/auth';
+		curl_close($ch);
+		$result = $this->authNdw4($prefix.$ip.$endpoint, $login, $password, $cookies);
+		// null: the router has no ndw4 record for this user, retry the old scheme in a new session
+		return $result === null ? $this->auth($ip, $login, $crypted, false) : $result;
+	}
 	$headers = [];
 	$data = explode("\r",$html);
 	$headers['status'] = $data['0'];
@@ -963,6 +971,75 @@ function auth($ip, $login, $password){
 	return $cookies;
 }
  
+// KeeneticOS 5.2+ login (x-ndw4-interactive): SCRAM with Argon2id and HMAC-SHA3-512
+function authNdw4($url, $login, $password, $cookies){
+	$nonce = base64_encode(random_bytes(16));
+	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce));
+	if($reply['code'] == 401 and !$reply['data']) return null;
+	$data = $reply['data'];
+	$salt = base64_decode((string)($data['salt'] ?? ''), true);
+	$iter = (string)($data['iter'] ?? '');
+	$mem = (string)($data['memcost'] ?? '');
+	$nonce2 = (string)($data['nonce'] ?? '');
+	if(strlen((string)$salt) != 16 or strpos($nonce2, $nonce) !== 0
+		or !ctype_digit($iter) or $iter < 1 or $iter > 64
+		or !ctype_digit($mem) or $mem < 8 or $mem > 262144){
+		$this->WriteLog("ndw4: unexpected challenge, http ".$reply['code']);
+		return false;
+	}
+	$sodium = function_exists('sodium_crypto_pwhash');
+	if(!$sodium and (PHP_INT_SIZE < 8 or $iter * $mem > 4096)){ // too slow in pure PHP
+		$this->WriteLog("ndw4: PHP sodium extension required (iter ".$iter.", memcost ".$mem.")");
+		return null;
+	}
+	try {
+		if($sodium) $key = sodium_crypto_pwhash(64, $password, $salt, (int)$iter, (int)$mem * 1024, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+		else {
+			require_once(dirname(__FILE__).'/argon2id.inc.php');
+			$key = keenetic_argon2id::hash($password, $salt, (int)$iter, (int)$mem, 64);
+		}
+	} catch (Throwable $e) {
+		$this->WriteLog("ndw4: Argon2id failed (memcost ".$mem."): ".$e->getMessage());
+		return false;
+	}
+	$client_key = hash_hmac('sha3-512', 'NDW4 Interactive Client Key', $key, true);
+	$server_key = hash_hmac('sha3-512', 'NDW4 Interactive Server Key', $key, true);
+	$stored_key = hash('sha3-512', $client_key, true);
+	$message = "login1=$login,nonce1=$nonce;iter2=$iter,memcost2=$mem,nonce2=$nonce2,salt2=".$data['salt'].";login3=$login,nonce3=$nonce2";
+
+	$proof = base64_encode($client_key ^ hash_hmac('sha3-512', $message, $stored_key, true));
+	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'proof' => $proof));
+	$signature = (string)($reply['data']['signature'] ?? '');
+	if(!hash_equals(hash_hmac('sha3-512', $message, $server_key, true), (string)base64_decode($signature, true))){
+		$this->WriteLog("ndw4: wrong password or bad router signature, http ".$reply['code']);
+		return false;
+	}
+	$proof = base64_encode($client_key ^ hash_hmac('sha3-512', $message.';signature4='.$signature, $stored_key, true));
+	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'signature-proof' => $proof));
+	if($reply['code'] != 200){
+		$this->WriteLog("ndw4: login rejected, http ".$reply['code']);
+		return false;
+	}
+	return $cookies;
+}
+
+function ndw4Request($url, &$cookies, $body){
+	$ch = curl_init($url);
+	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+	curl_setopt($ch, CURLOPT_HEADER, true);
+	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+	curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+	curl_setopt($ch, CURLOPT_COOKIE, $cookies);
+	curl_setopt($ch, CURLOPT_HTTPHEADER, Array('Content-Type: application/json;charset=UTF-8'));
+	curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+	$html = (string)curl_exec($ch);
+	$code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+	curl_close($ch);
+	if(preg_match('/^Set-Cookie:\s*([^;\r\n]+)/mi', $html, $m)) $cookies = $m[1];
+	$data = preg_match('/^X-NDM-Data:\s*(\S+)/mi', $html, $m) ? json_decode(base64_decode($m[1]), true) : null;
+	return array('code' => $code, 'data' => $data);
+}
+
 function command($id, $data, $save=false){
 	if ($this->isIP($id)) $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($id).'"');
 	else $router = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ID="'.(int)$id.'"');
