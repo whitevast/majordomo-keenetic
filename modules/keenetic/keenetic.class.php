@@ -915,13 +915,16 @@ EOD;
 	return json_decode($html, true);
  }
  
-function auth($ip, $login, $password, $ndw4 = true){
+function auth($ip, $login, $password, $ch = null){
 	$prefix = "http://";
 	$cookies = "";
 	$crypted = $password;
 	$password = $this->dsCrypt($password, true);
 	if(!$this->isIP($ip))$prefix = "https://";
-	$ch = curl_init($prefix.$ip.'/auth');
+	$ndw4 = !$ch;
+	if($ndw4) $ch = curl_init();
+	else curl_reset($ch);
+	curl_setopt($ch, CURLOPT_URL, $prefix.$ip.'/auth');
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 	curl_setopt($ch, CURLOPT_HEADER, true);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
@@ -933,10 +936,9 @@ function auth($ip, $login, $password, $ndw4 = true){
 	$cookies = $matches['1']['0']; //сохраняем куки
 	if($ndw4 and preg_match('/^WWW-Authenticate:[^\r\n]*x-ndw4-interactive\b([^\r\n]*)/mi', $html, $matches)){
 		$endpoint = preg_match('#endpoint="(/(?!/)[\w.~/-]*)"#', $matches[1], $matches) ? $matches[1] : '/auth';
-		curl_close($ch);
-		$result = $this->authNdw4($prefix.$ip.$endpoint, $login, $password, $cookies);
-		// null: the router has no ndw4 record for this user, retry the old scheme in a new session
-		return $result === null ? $this->auth($ip, $login, $crypted, false) : $result;
+		$result = $this->authNdw4($ch, $prefix.$ip.$endpoint, $login, $password, $cookies);
+		// some firmwares offer ndw4 but cannot complete it: retry the old scheme in a new session
+		return $result ? $result : $this->auth($ip, $login, $crypted, $ch);
 	}
 	$headers = [];
 	$data = explode("\r",$html);
@@ -972,10 +974,9 @@ function auth($ip, $login, $password, $ndw4 = true){
 }
  
 // KeeneticOS 5.2+ login (x-ndw4-interactive): SCRAM with Argon2id and HMAC-SHA3-512
-function authNdw4($url, $login, $password, $cookies){
+function authNdw4($ch, $url, $login, $password, $cookies){
 	$nonce = base64_encode(random_bytes(16));
-	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce));
-	if($reply['code'] == 401 and !$reply['data']) return null;
+	$reply = $this->ndw4Request($ch, $url, $cookies, array('login' => $login, 'nonce' => $nonce));
 	$data = $reply['data'];
 	$salt = base64_decode((string)($data['salt'] ?? ''), true);
 	$iter = (string)($data['iter'] ?? '');
@@ -990,7 +991,7 @@ function authNdw4($url, $login, $password, $cookies){
 	$sodium = function_exists('sodium_crypto_pwhash');
 	if(!$sodium and (PHP_INT_SIZE < 8 or $iter * $mem > 4096)){ // too slow in pure PHP
 		$this->WriteLog("ndw4: PHP sodium extension required (iter ".$iter.", memcost ".$mem.")");
-		return null;
+		return false;
 	}
 	try {
 		if($sodium) $key = sodium_crypto_pwhash(64, $password, $salt, (int)$iter, (int)$mem * 1024, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
@@ -1008,14 +1009,14 @@ function authNdw4($url, $login, $password, $cookies){
 	$message = "login1=$login,nonce1=$nonce;iter2=$iter,memcost2=$mem,nonce2=$nonce2,salt2=".$data['salt'].";login3=$login,nonce3=$nonce2";
 
 	$proof = base64_encode($client_key ^ hash_hmac('sha3-512', $message, $stored_key, true));
-	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'proof' => $proof));
+	$reply = $this->ndw4Request($ch, $url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'proof' => $proof));
 	$signature = (string)($reply['data']['signature'] ?? '');
 	if(!hash_equals(hash_hmac('sha3-512', $message, $server_key, true), (string)base64_decode($signature, true))){
 		$this->WriteLog("ndw4: wrong password or bad router signature, http ".$reply['code']);
 		return false;
 	}
 	$proof = base64_encode($client_key ^ hash_hmac('sha3-512', $message.';signature4='.$signature, $stored_key, true));
-	$reply = $this->ndw4Request($url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'signature-proof' => $proof));
+	$reply = $this->ndw4Request($ch, $url, $cookies, array('login' => $login, 'nonce' => $nonce2, 'signature-proof' => $proof));
 	if($reply['code'] != 200){
 		$this->WriteLog("ndw4: login rejected, http ".$reply['code']);
 		return false;
@@ -1023,8 +1024,9 @@ function authNdw4($url, $login, $password, $cookies){
 	return $cookies;
 }
 
-function ndw4Request($url, &$cookies, $body){
-	$ch = curl_init($url);
+function ndw4Request($ch, $url, &$cookies, $body){
+	curl_reset($ch);
+	curl_setopt($ch, CURLOPT_URL, $url);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 	curl_setopt($ch, CURLOPT_HEADER, true);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
@@ -1034,7 +1036,6 @@ function ndw4Request($url, &$cookies, $body){
 	curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
 	$html = (string)curl_exec($ch);
 	$code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-	curl_close($ch);
 	if(preg_match('/^Set-Cookie:\s*([^;\r\n]+)/mi', $html, $m)) $cookies = $m[1];
 	$data = preg_match('/^X-NDM-Data:\s*(\S+)/mi', $html, $m) ? json_decode(base64_decode($m[1]), true) : null;
 	return array('code' => $code, 'data' => $data);
