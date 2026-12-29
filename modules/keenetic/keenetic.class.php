@@ -493,7 +493,6 @@ function api($params) {
 				$connections = array(); // reset, otherwise taken from the previous router
 				if($getdata['show']['system']['uptime'] > 180){ //если после загрузки роутера прошло более трех минут
 					$connectionindb = SQLSelect("SELECT * FROM keenetic_connections WHERE ROUTER_ID='".$router['ID']."'");
-					$connections = [];
 					$update = 0;
 					foreach($getdata['show']['interface'] as $connection){
 						if(!in_array($connection['type'], ["GigabitEthernet", "FastEthernet", "Port", "Vlan", "AccessPoint", "WifiMaster", "WifiStation", "Bridge"])){
@@ -894,7 +893,7 @@ EOD;
 	if (!$html) return false;
 	if($http_code == 401 or $http_code == 403){
 		$cookies = $retry ? $this->auth($ip, $login, $password) : false; // re-auth only once
-		if($cookies != -1 and $cookies != false){
+		if($cookies != false){
 			$array = SQLSelectOne('SELECT * FROM keenetic_routers WHERE ADDRESS="'.DBSafe($ip).'"');
 			if(!isset($array['ID'])) $array = $router; // router is not saved yet
 			$array['COOKIES'] = $cookies;
@@ -915,52 +914,140 @@ EOD;
 	return json_decode($html, true);
  }
  
-function auth($ip, $login, $password){
-	$prefix = "http://";
-	$cookies = "";
+ function auth($ip, $login, $password){
 	$password = $this->dsCrypt($password, true);
+	$prefix = "http://";
 	if(!$this->isIP($ip))$prefix = "https://";
-	$ch = curl_init($prefix.$ip.'/auth');
+	// --- Шаг 1: запрос сессии и параметров схемы ---
+	list($headers, $cookies, $code) = $this->authRequest($prefix.$ip.'/auth');
+	if(empty($headers)){
+		$this->WriteLog("Нет ответа от устройства");
+		return false;
+	}
+	$www = $headers['www-authenticate'] ?? '';
+	
+	if (preg_match('/x-ndw4-interactive[^\n]*?endpoint="([^"]+)"/i', $www, $m)) {
+	
+		// ===== Схема x-ndw4-interactive =====
+		$endpoint = $m['1'];
+		
+		// Фаза 1: отправляем клиентский nonce, получаем salt/nonce/iter/memcost
+		$clientNonce = base64_encode(random_bytes(16));
+		list($headers, $cookies, $code) = $this->authRequest($prefix.$ip.$endpoint, $cookies,
+			'{"login": "'.$login.'", "nonce": "'.$clientNonce.'"}');
+		if(isset($headers['x-ndm-data']) and !function_exists('sodium_crypto_pwhash')){
+			$this->WriteLog('PHP расширение "sodium" отсутствует');
+		}
+		else if(isset($headers['x-ndm-data'])){
+			$dataRaw = base64_decode($headers['x-ndm-data']); // X-NDM-Data — base64 с JSON
+			$data = json_decode($dataRaw, true);
+			if (isset($data['error']) || isset($data['e'])){
+				$this->WriteLog('Ошибка фазы 1: '. $data);
+				return false;
+			}	
+			// iter и memcost подставляем в AuthMessage ровно в том виде, как прислало устройство
+			preg_match('/"iter"\s*:\s*("(?:[^"]*)"|[\d]+)/', $dataRaw, $mi); $iter = trim($mi['1'], '"');
+			preg_match('/"memcost"\s*:\s*("(?:[^"]*)"|[\d]+)/', $dataRaw, $mm); $memcost = trim($mm['1'], '"');
+		
+			$jointNonce = $data['nonce'];
+			if (strpos($jointNonce, $clientNonce) !== 0){
+				$this->WriteLog('Роутер вернул чужой nonce, аутентификация прервана');
+				return false;
+			}	
+			// Ключи: Argon2id + SHA3-512
+			$saltB64 = $data['salt'];
+			$saltedPassword = sodium_crypto_pwhash(64, $password, base64_decode($saltB64),
+				(int)$iter, (int)$memcost * 1024, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+			$clientKey = hash_hmac('sha3-512', 'NDW4 Interactive Client Key', $saltedPassword, true);
+			$storedKey = hash('sha3-512', $clientKey, true);
+			$serverKey = hash_hmac('sha3-512', 'NDW4 Interactive Server Key', $saltedPassword, true);
+		
+			$authMessage = 'login1='.$login.',nonce1='.$clientNonce
+				.';iter2='.$iter.',memcost2='.$memcost.',nonce2='.$jointNonce.',salt2='.$saltB64
+				.';login3='.$login.',nonce3='.$jointNonce;
+		
+			// Фаза 2: отправляем доказательство клиента
+			list($headers, $cookies, $code) = $this->authRequest($prefix.$ip.$endpoint, $cookies,
+				'{"login": "'.$login.'", "nonce": "'.$jointNonce.'", "proof": "'.$this->ndw4_proof($authMessage, $clientKey, $storedKey).'"}');
+			$data = json_decode(base64_decode($headers['x-ndm-data']), true);
+			if (isset($data['error']) || isset($data['e'])){
+				$this->WriteLog('Ошибка фазы 2: '.$data);
+				return false;
+			}	
+		
+			// Проверяем, что сервер знает тот же пароль
+			if (!hash_equals(base64_encode(hash_hmac('sha3-512', $authMessage, $serverKey, true)), $data['signature'])){
+				$this->WriteLog('Подпись сервера не совпала, аутентификация прервана');
+				return false;
+			}	
+		
+			// Фаза 3: подтверждение проверенной подписи
+			$proof3 = $this->ndw4_proof($authMessage.';signature4='.$data['signature'], $clientKey, $storedKey);
+			list($html, $cookies, $code) = $this->authRequest($prefix.$ip.$endpoint, $cookies,
+				'{"login": "'.$login.'", "nonce": "'.$jointNonce.'", "signature-proof": "'.$proof3.'"}');
+		
+			if ($code == 200) {
+				$this->WriteLog("Успешная аутентификация по методу x-ndw4");
+				return $cookies;
+			}
+			else{
+				$this->WriteLog("Аутентификация не удалась:\n".$html);
+				return false;
+			}
+		}
+	} 	
+	// ===== Схема x-ndw2-interactive =====
+	list($headers, $cookies) = $this->authRequest($prefix.$ip.'/auth');
+	$challenge = $headers['x-ndm-challenge'];
+	$realm = $headers['x-ndm-realm'];
+	
+	$pass = hash('sha256', $challenge.md5($login.':'.$realm.':'.$password));
+	list($html, $cookies, $code) = $this->authRequest($prefix.$ip.'/auth', $cookies,
+		'{"login": "'.$login.'", "password": "'.$pass.'"}');
+	if (!isset($html)) return false;
+	if ($code != 200){
+		$this->WriteLog("Ошибка авторизации");
+		return false;
+	}
+	else{
+		$this->WriteLog("Успешная аутентификация по методу x-ndw2");
+		return $cookies;
+	}
+ }
+
+// proof: base64(clientKey XOR hmacSha3_512(storedKey, message))
+function ndw4_proof($message, $clientKey, $storedKey) {
+	return base64_encode($clientKey ^ hash_hmac('sha3-512', $message, $storedKey, true));
+}
+
+// GET (если $post пуст) или POST JSON на устройство, возвращает [заголовки, куки]
+function authRequest($url, $cookies = '', $post = null) {
+	$ch = curl_init($url);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 	curl_setopt($ch, CURLOPT_HEADER, true);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
 	curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-	//curl_setopt($ch, CURLOPT_NOBODY);
 	curl_setopt($ch, CURLOPT_COOKIE, $cookies);
+	//curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+	if ($post !== null) {
+		curl_setopt($ch, CURLOPT_HTTPHEADER, Array('Content-Type: application/json;charset=UTF-8'));
+		curl_setopt($ch, CURLOPT_POST, 1);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+	}
 	$html = curl_exec($ch);
-	preg_match_all('/^Set-Cookie:\s*([^;]*)/mi', $html, $matches); //вытаскиваем куки
-	$cookies = $matches['1']['0']; //сохраняем куки
-	$headers = [];
-	$data = explode("\r",$html);
-	$headers['status'] = $data['0'];
-	array_shift($data);
-	foreach($data as $part){
-		$middle=explode(":",$part);
-		@$headers[trim($middle['0'])] = trim($middle['1']);
-	}
-	if(isset($headers['X-NDM-Challenge'])){
-		$challenge = $headers['X-NDM-Challenge'];
-		$realm = $headers['X-NDM-Realm'];
-	}
-	else{
-		$challenge = $headers['x-ndm-challenge'];
-		$realm = $headers['x-ndm-realm'];
-	}
-	$pass = hash('sha256', $challenge.md5($login.':'.$realm.':'.$password));
-	$post = '{"login": '. $this->jstr($login) . ', "password": "' . $pass . '"}';		
-	curl_setopt($ch, CURLOPT_HTTPHEADER, Array('Content-Type: application/json;charset=UTF-8'));
-	curl_setopt($ch, CURLOPT_COOKIE, $cookies);
-	curl_setopt($ch, CURLOPT_POST, 1);
-	curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-	$html = curl_exec($ch);
-	$http_code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE); // Получаем HTTP-код
+	$code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 	curl_close($ch);
-	if (!isset($html)) return -1;
-	if ($http_code != 200){
-		$this->WriteLog("Ошибка авторизации. ".$html);
-		return false;
+	preg_match_all('/^Set-Cookie:\s*([^;]*)/mi', $html, $m);
+	if (isset($m['1']['0'])) $cookies = $m['1']['0'];
+	$headers = [];
+	$data = explode("\r", $html);
+	$headers['status'] = array_shift($data);
+	foreach($data as $part){
+		$middle = explode(":", $part);
+		$key = strtolower(trim($middle['0']));
+		@$headers[$key] = empty($headers[$key]) ? trim($middle['1']) : $headers[$key] . "," . trim($middle['1']);
 	}
-	return $cookies;
+	return Array($headers, $cookies, $code);
 }
  
 function command($id, $data, $save=false){
