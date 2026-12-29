@@ -27,14 +27,14 @@
 		if (gr('no_update') == 1) $rec['HREF_FW'] = 1;
 		else if ($rec['HREF_FW'] == 1) $rec['HREF_FW'] = "";
 		if ($rec['TITLE']=='' or $rec['ADDRESS']=='' or $rec['LOGIN']=='' or $rec['PASSWORD']=='') {
-		if($rec['TITLE']=='') $out['ERR_ALERT']="Введите название устройства";
-		else if ($rec['ADDRESS']=='') $out['ERR_ALERT']="Введите адрес устройства";
-		else if ($rec['LOGIN']=='') $out['ERR_ALERT']="Введите имя пользователя";
-		else $out['ERR_ALERT']="Введите пароль";
+		if($rec['TITLE']=='') $out['ERR_ALERT']=$this->t('KEENETIC_ERR_TITLE_REQUIRED', 'Enter device name');
+		else if ($rec['ADDRESS']=='') $out['ERR_ALERT']=$this->t('KEENETIC_ERR_ADDRESS_REQUIRED', 'Enter device address');
+		else if ($rec['LOGIN']=='') $out['ERR_ALERT']=$this->t('KEENETIC_ERR_LOGIN_REQUIRED', 'Enter username');
+		else $out['ERR_ALERT']=$this->t('KEENETIC_ERR_PASSWORD_REQUIRED', 'Enter password');
 		$ok=0;
 		}
 		if(!isset($rec['ID']) and isset(SQLSelectOne("SELECT * FROM $table_name WHERE TITLE='".DBSafe($rec['TITLE'])."'")['ID'])){
-			$out['ERR_ALERT']="Роутер с именем \"".$rec['TITLE']."\" уже существует в системе. Выберите другое имя.";
+			$out['ERR_ALERT']=sprintf($this->t('KEENETIC_ERR_ROUTER_EXISTS', 'A router named "%s" already exists in the system. Choose another name.'), $rec['TITLE']);
 			$ok=0;
 		}
 		if($ok){
@@ -59,7 +59,7 @@
 			}
 			else{
 				$ok=0;
-				$out['ERR_ALERT']="Введены неверные данные или устройство недоступно";
+				$out['ERR_ALERT']=$this->t('KEENETIC_ERR_INVALID_DATA', 'Invalid credentials or the device is unavailable');
 			}
 		}
 		//UPDATING RECORD
@@ -215,7 +215,7 @@ if ($this->tab=='dns') {
 	$delete_domain = gr('delete_domain');
 	if ($delete_domain) {
 		$this->getdata($rec, 'ip/host', '{"domain": '.$this->jstr($delete_domain).', "no": "true"}', 1);
-		$this->WriteLog('Из DNS удален домен: '.$delete_domain);
+		$this->WriteLog(sprintf($this->t('KEENETIC_LOG_DNS_REMOVED', 'Removed domain from DNS: %s'), $delete_domain));
 	}
 	if ($this->mode=='update') {
 		$ok = 1;
@@ -226,9 +226,9 @@ if ($this->tab=='dns') {
 		if($resp['status']['0']['status'] == "error"){
 			$ok = 0;
 			$out['ERR']=1;
-			$out['ERR_ALERT']="Неправильный IP адрес";
+			$out['ERR_ALERT']=$this->t('KEENETIC_ERR_BAD_IP', 'Invalid IP address');
 		}
-		$this->WriteLog('В DNS добавлен домен: '.$domain . " " . $ip);
+		$this->WriteLog(sprintf($this->t('KEENETIC_LOG_DNS_ADDED', 'Added domain to DNS: %s %s'), $domain, $ip));
 		if($ok) $out['OK']=1;
 	}
 	$data = $this->getdata($rec, '', '{"show": {"running-config": {}}}');

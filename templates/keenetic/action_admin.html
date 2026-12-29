@@ -14,11 +14,11 @@
 	</div>
 		<!--# Кнопка 'Справка'. #-->
 	<div class="col-md-1">
-		<a href="?view_mode=show_help" class="btn btn-default btn-sm float-right" title="Справка"><i class="glyphicon glyphicon-question-sign"></i></a>
+		<a href="?view_mode=show_help" class="btn btn-default btn-sm float-right" title="<#LANG_KEENETIC_HELP#>"><i class="glyphicon glyphicon-question-sign"></i></a>
 	</div>
 </div>
 [#else#]
-<a href="?view_mode=show_help" class="btn btn-default btn-sm float-right" title="Справка"><i class="glyphicon glyphicon-question-sign"></i></a>
+<a href="?view_mode=show_help" class="btn btn-default btn-sm float-right" title="<#LANG_KEENETIC_HELP#>"><i class="glyphicon glyphicon-question-sign"></i></a>
 [#endif VIEW_MODE#]
 <div class="collapse" id='api_settings'>
 &nbsp;
@@ -27,7 +27,7 @@
          <div class="form-group">
             <div class="controls">
                <input type="checkbox" name="log_debmes" value="1"[#if LOG_DEBMES="1"#] checked[#endif#]> 
-               <span class='text' data-toggle="tooltip" title="Запись в отдельный лог-файл YYYY-mm-dd_keenetic.log.">Отладка  DebMes</span>
+               <span class='text' data-toggle="tooltip" title="<#LANG_KEENETIC_LOG_DEBMES_HINT#>"><#LANG_KEENETIC_LOG_DEBMES#></span>
             </div>
          </div>
 <div class="form-actions">
@@ -49,7 +49,11 @@
  
   <!--# Справка по модулю. #-->
 [#if VIEW_MODE="show_help"#]
-   [#inc ./help_ru.html#] 
+   [#if SITE_LANGUAGE="ru"#]
+   [#inc ./help_ru.html#]
+   [#else#]
+   [#inc ./help.html#]
+   [#endif#]
 [#endif#]
   <!--# Информация об устройстве #-->
 [#if VIEW_MODE="info_keenetic_devices"#]
@@ -69,13 +73,13 @@
    <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab="><#LANG_GENERAL#></a>
   </li>
   <li[#if TAB="data"#] class="active"[#endif#]>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=data">Устройства</a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=data"><#LANG_KEENETIC_TAB_DEVICES#></a>
   </li>
    <li[#if TAB="cnct"#] class="active"[#endif#]>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=cnct">Подключения</a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=cnct"><#LANG_KEENETIC_TAB_CONNECTIONS#></a>
   </li>
   <li[#if TAB="dns"#] class="active"[#endif#]>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=dns">Управление DNS</a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=<#VIEW_MODE#>&id=<#ID#>&tab=dns"><#LANG_KEENETIC_TAB_DNS#></a>
   </li>
 </ul>
 &nbsp;<br/>

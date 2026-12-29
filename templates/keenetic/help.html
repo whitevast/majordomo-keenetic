@@ -1,0 +1,270 @@
+<h4>Help</h4> <a href="https://mjdm.ru/forum/viewtopic.php?f=5&t=7382" target="_blank">Forum topic</a>
+<div class="panel-group" id="accordion" style="width:98%">
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#general_help">General information</a>
+      </div>
+      <div class="panel-body collapse" id="general_help">
+         <div style="width:98%">
+            <p>The module is designed to work with <strong>Keenetic</strong> internet centers running firmware <strong>2.13</strong> or newer.</p>
+            <p><strong>Module features:</strong></p>
+            <ul>
+            <li>add a router by IP address or KeenDNS name;</li>
+            <li>support multiple routers;</li>
+            <li>detect router availability;</li>
+            <li>notify about new router firmware;</li>
+            <li>get the list of devices connected to the router;</li>
+            <li>detect availability of devices connected to the router;</li>
+            <li>view information about a connected device;</li>
+            <li>run arbitrary code when a connected device changes status;</li>
+            <li>optionally track device parameters through an automatically created class;</li>
+            <li>detect the currently active internet connection (main/backup).</li>
+            </ul>
+            <p>The module communicates with the router using the REST API (/rci). You can try it at http://router_IP/a.</p>
+            <p>The module includes a cycle that polls the router every configured number of seconds to obtain information about connected devices, networks, etc.</p>
+            <p>To add an internet center, click +Add, enter a router name, IP address or KeenDNS name, username and password. You can also change the polling period in seconds (default 5, 0 - do not poll). After clicking Add, the module connects to the router and the router appears in the list of available devices.
+            Here you can also set the number of seconds after which the module sends a reboot command when internet access is lost. 0 - do not reboot.</p>
+            <p>In the settings (gear icon), enable DebMes debugging.</p>
+         </div>
+      </div>
+   </div>
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#class_help">Tracking class</a>
+      </div>
+      <div class="panel-body collapse" id="class_help">
+        <div style="width:900px">
+          <p>During installation, the module creates its own Keenetic class with properties and a method in Objects. In turn, subclasses named after the routers are created in the Keenetic class when routers are added.</p>
+          <p>The device information page shows the tracking status (disabled by default) and a button to enable or disable it.</p>
+          <p>When tracking is enabled, an object named after the device is created in the router class, and on every cycle pass the object method is called with information for filling the object properties.</p>
+          <p>When tracking is disabled, the object named after the device is deleted.</p>
+          <p><strong>WARNING!</strong> When tracking is enabled, <strong>8</strong> properties are written to the database on every cycle pass, for <strong>each</strong> tracked device.</p>
+          <strong>Class properties</strong><br>
+          <b>uptime</b> - time online (seconds);<br>
+          <b>rxbytes</b> - bytes received;<br>
+          <b>txbytes</b> - bytes sent;<br>
+          <b>router</b> - router the device is connected to;<br>
+          <b>net</b> - network SSID;<br>
+          <b>frequency</b> - 2.4 or 5 GHz;<br>
+          <b>mode</b> - connection mode;<br>
+          <b>rssi</b> - signal strength.<br>
+          <br>
+          <strong>Class method track</strong><br>
+          <i>$this->setProperty("uptime", $params["UPTIME"]);<br>
+          $this->setProperty("rxbytes", $params["RXBYTES"]);<br>
+          $this->setProperty("txbytes", $params["TXBYTES"]);<br>
+          $this->setProperty("router", $params["ROUTER"]);<br>
+          $this->setProperty("net", $params["NET"]);<br>
+          $this->setProperty("frequency", $params["FREQ"]);<br>
+          $this->setProperty("mode", $params["WIFI_MODE"]);<br>
+          $this->setProperty("rssi", $params["RSSI"]);<br></i>
+          <p>The method receives cycle data and stores it in properties. You can disable this method ("Call parent method - never" in Objects) and write your own method based on it. This reduces the number of database writes.</p>
+        </div>
+      </div>
+   </div>
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#inet_help">Internet connection statuses</a>
+      </div>
+      <div class="panel-body collapse" id="inet_help">
+        <div style="width:900px">
+            The <strong>"Internet"</strong> device can have the following statuses:
+            <ul>
+            <li><strong>0</strong> - no internet.</li>
+            <li><strong>1</strong> - internet is available, main connection is active.</li>
+            <li><strong>2</strong> - internet is available, backup connection 1 is active.</li>
+            <li><strong>3</strong> - internet is available, backup connection 2 is active.</li>
+            <li><strong>4</strong> - internet is available, backup connection 3 is active.</li>
+            </ul>
+        </div>
+      </div>
+   </div>
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#script_help">Script executed when a device status changes</a>
+      </div>
+      <div class="panel-body collapse" id="script_help">
+        <div style="width:900px">
+          <p>The script field already contains a template with conditions for detecting device status. You can add any actions there.</p>
+          <strong>Example:</strong><br>
+            <pre>if($status){ // device appeared on the network
+ $text = "online";
+}
+else{ // device disconnected from the network
+ $text = "offline";
+}
+say("Child phone " . $text, 1);</pre>
+            <p>The script can use the <strong>$device</strong> array received from the router.</p>
+             <strong>Example:</strong><br>
+            <pre>if($status){ // device appeared on the network
+ $ip = $device['ip'];
+ say('Device with IP $ip is online',1);
+}
+else{ // device disconnected from the network
+}</pre>
+            As a rule, when a device is offline, most parameters are either <strong>zero</strong> or <strong>missing</strong>. For example, the IP address usually becomes 0.0.0.0.
+        </div>
+      </div>
+   </div>
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#device_help">Description of the $device array</a>
+      </div>
+      <div class="panel-body collapse" id="device_help">
+         <div style="width:900px">
+            <strong>['mac'] => 68:72:c3:56:42:81</strong> - MAC address<br>
+            <strong>['via'] => 68:72:c3:56:42:81</strong> - MAC address<br>
+            <strong>['ip'] => 192.168.1.126</strong> - IP address<br>
+            <strong>['hostname'] =></strong> - device name reported by the device<br>
+            <strong>['name'] => TV55</strong> - device name on the router<br>
+            <strong>['interface'] =></strong> - interface information subarray<br>
+            &nbsp;<strong>(</strong><br>
+            &nbsp;&nbsp;<strong>['id'] => Bridge0</strong> - bridge the device is connected to<br>
+            &nbsp;&nbsp;<strong>['name'] => Home</strong> - interface name<br>
+            &nbsp;&nbsp;<strong>['description'] => HomeSet</strong> - network name<br>
+            &nbsp;<strong>)</strong><br>
+            <strong>['dhcp'] =></strong> - DHCP information subarray<br>
+            &nbsp;<strong>(</strong><br>
+            &nbsp;&nbsp;<strong>['static'] => 1</strong> - static or dynamic address<br>
+            &nbsp;<strong>)</strong><br>
+            <strong>['registered'] => 1</strong> - whether the device is registered on the router<br>
+            <strong>['access'] => permit</strong> - whether connection to the router is allowed<br>
+            <strong>['schedule'] =></strong> - device schedule<br>
+            <strong>['service-class'] => 3</strong> - service class<br>
+            <strong>['active'] => 1</strong> - whether the device is active<br>
+            <strong>['rxbytes'] => 4788</strong> - bytes received<br>
+            <strong>['txbytes'] => 0</strong> - bytes sent<br>
+            <strong>['first-seen'] => 420384</strong> - time since first seen<br>
+            <strong>['last-seen'] => 0</strong> - time since last seen<br>
+            <strong>['link'] => up</strong> - port activity<br>
+            <strong>['ssid'] => HomeNet</strong> - network SSID<br>
+            <strong>['ap'] => WifiMaster0/AccessPoint0</strong> - access point connected to<br>
+            <strong>['authenticated'] => 1</strong><br>
+            <strong>['txrate'] => 65</strong> - connection speed<br>
+            <strong>['uptime'] => 404202</strong> - uptime<br>
+            <strong>['ht'] => 20</strong> - frequency width<br>
+            <strong>['mode'] => 11n</strong> - connection mode<br>
+            <strong>['gi'] => 800</strong><br>
+            <strong>['rssi'] => -45</strong> - signal level<br>
+            <strong>['mcs'] => 7</strong><br>
+            <strong>['txss'] => 1</strong> - MIMO 1x1 or 2x2<br>
+            <strong>['ebf'] =></strong><br>
+            <strong>['security'] => wpa2-psk</strong> - security type<br>
+            <strong>['traffic-shape'] =></strong> - traffic shaping subarray<br>
+            &nbsp;<strong>(</strong><br>
+            &nbsp;&nbsp;<strong>['rx'] => 0</strong> - received<br>
+            &nbsp;&nbsp;<strong>['tx'] => 0</strong> - sent<br>
+            &nbsp;&nbsp;<strong>['mode'] => mac</strong> - mode<br>
+            &nbsp;&nbsp;<strong>['schedule'] =></strong> - schedule<br>
+            &nbsp;<strong>)</strong><br>
+            <strong>['dns-filter'] =></strong> - DNS filter subarray<br>
+            &nbsp;<strong>(</strong><br>
+            &nbsp;&nbsp;<strong>['engine'] => skydns</strong> - filter engine<br>
+            &nbsp;&nbsp;<strong>['profile'] => 18498802</strong> - profile<br>
+            &nbsp;<strong>)</strong><br>
+            <br>
+            <p>Some parameters may be missing or present when connected via LAN. Also, when connected through other devices combined in a Wi-Fi system, Wi-Fi parameters are passed in the <strong>[mws]</strong> subarray.</p>
+            <p>A similar array is passed to the linked script as <strong>$params</strong>.</p>
+         </div>
+      </div>
+   </div>
+   <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#functions_help">Functions</a>
+      </div>
+      <div class="panel-body collapse" id="functions_help">
+        <div style="width:900px">
+          <p>On a router added to the module you can execute <b>arbitrary commands</b> using the following code:</p>
+            <pre>include_once(DIR_MODULES . "keenetic/keenetic.class.php");
+$keenetic_module = new keenetic();
+$keenetic_module->command('router IP', 'Command', 1);</pre>
+The third function parameter (default false) controls whether settings are saved. This corresponds to the CLI command "system configuration save".<br>
+The function returns the answer as an associative array.<br>
+Commands are sent as a JSON object containing the command according to the Keenetic CLI reference. For example, the command "show ip hotspot" looks like: "{"show": {"ip": {"hotspot": {}}}}"<br>
+<p>Commands are convenient to test in the Keenetic web interface at http://router_IP/a</p>
+<p>You can <b>reboot</b> the router using the following code:</p>
+<pre>include_once(DIR_MODULES . "keenetic/keenetic.class.php");
+$keenetic_module = new keenetic();
+$keenetic_module->reboot('router IP');</pre>
+<p>You can also <b>send a "magic" packet</b> to wake devices with wake-on-lan:</p>
+<pre>include_once(DIR_MODULES . "keenetic/keenetic.class.php");
+$keenetic_module = new keenetic();
+$keenetic_module->wol('device name/mac');</pre>
+If several routers are connected and have devices with the same names, specifying a <b>name</b> in the function sends the packet to <b>both</b> devices. Use the MAC address to distinguish them.<br><br>
+<p>You can also enable or disable VPN <b>connections</b>:</p>
+<pre>include_once(DIR_MODULES . "keenetic/keenetic.class.php");
+$keenetic_module = new keenetic();
+$keenetic_module->changeConnection('connection id/name', $state);</pre>
+<b>$state</b> can be 0 to disable, 1 to enable, and 2 to toggle.<br>
+        </div>
+      </div>
+    </div>
+    <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#api_help">Calling the router API from code</a>
+      </div>
+      <div class="panel-body collapse" id="api_help">
+        <div style="width:900px">
+            <p>
+                Parameters:
+                <ul>
+                <li>id &mdash; router identifier (IP address can be used)</li>
+                <li>path &mdash; command path</li>
+                <li>data &mdash; additional command parameters (JSON format)</li>
+            </ul>
+            </p>
+            <p>If you need the command execution result:</p>
+            <pre>include_once(DIR_MODULES.'keenetic/keenetic.class.php');
+$keenetic = new keenetic();
+$result = $keenetic->api(array('id'=>1,'path'=>'show/interface','data'=>''));</pre>
+
+            <p>If you do not need to process the result, use the shorter form:</p>
+            <pre>callAPI('/api/module/keenetic','GET',array('id'=>[#ID#],'path'=>'show/interface','data'=>''));</pre>
+            Router reboot example:
+            <pre>callAPI('/api/module/keenetic','GET',array('id'=>[#ID#],'path'=>'system/reboot','data'=>'{}'));</pre>
+            or
+            <pre>callAPI('/api/module/keenetic','GET',array('id'=>'[#ADDRESS#]','path'=>'system/reboot','data'=>'{}'));</pre>
+        </div>
+      </div>
+    </div>
+    <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#cnct_help">Connections</a>
+      </div>
+      <div class="panel-body collapse" id="cnct_help">
+        <div style="width:900px">
+          <p>Used to monitor and control connections.<br>
+          Toggling a connection with the switch works immediately, without clicking the "Save" button.</p>
+          <p>The code in the field below runs when the status of any connection changes.
+          The following variables are available:<br>
+          <b>$name</b> - connection name;<br>
+          <b>$state</b> - connection status.<br></p>
+          <strong>Example:</strong><br>
+            <pre>if($state){ // connection established
+ $text = " established";
+}
+else{ // connection lost
+ $text = " lost";
+}
+say("Connection with " . $name . $text, 2);</pre>
+          <p>Connections can also be controlled through a linked property, i.e. enabled and disabled.</p>
+        </div>
+      </div>
+   </div>
+    <div class="panel panel-info">
+      <div class="panel-heading">
+         <a data-toggle="collapse" data-parent="#accordion" href="#dns_help">DNS management</a>
+      </div>
+      <div class="panel-body collapse" id="dns_help">
+        <div style="width:900px">
+          <p>Used to map domain names to IP addresses.</p>
+          <p>Since this feature is only available in the command line, I added it to the module.</p>
+          <p>Works <strong>only inside</strong> the local network.</p>
+        </div>
+      </div>
+   </div>
+</div>
+<br>
+<div>
+   <a href="?data_source=<#DATA_SOURCE#>" class="btn btn-default"><#LANG_STRING_BACK#></a>
+</div>

@@ -26,12 +26,12 @@
 <tr>
 <div class="table-responsive">
 <th><#LANG_TITLE#></th>
-<th>Адрес</th>
-<th>Модель</th>
-<th>Прошивка</th>
-<th>Опрос</th>
-<th>Статус</th>
-<th>Интернет</th>
+<th><#LANG_KEENETIC_ADDRESS#></th>
+<th><#LANG_KEENETIC_MODEL#></th>
+<th><#LANG_KEENETIC_FIRMWARE#></th>
+<th><#LANG_KEENETIC_POLL#></th>
+<th><#LANG_KEENETIC_STATUS#></th>
+<th><#LANG_KEENETIC_INTERNET#></th>
 </tr>
 </thead>
 <tbody>
@@ -42,31 +42,31 @@
  <td>[#MODEL#]</td>
  <td>[#if UPDATE!=""#]
 		[#if HREF_FW!=""#]
-			<a href="[#HREF_FW#]" target="_blank"><span class="label label-danger" title="Есть обновление [#NEW_FIRMWARE#]">[#FIRMWARE#]</span></a>
+			<a href="[#HREF_FW#]" target="_blank"><span class="label label-danger" title="<#LANG_KEENETIC_UPDATE_AVAILABLE#> [#NEW_FIRMWARE#]">[#FIRMWARE#]</span></a>
 		[#else HREF_FW#]
-			<span class="label label-danger" title="Есть обновление [#NEW_FIRMWARE#]">[#FIRMWARE#]</span>
+			<span class="label label-danger" title="<#LANG_KEENETIC_UPDATE_AVAILABLE#> [#NEW_FIRMWARE#]">[#FIRMWARE#]</span>
 		[#endif HREF_FW#]
-		   <a href="?data_source=<#DATA_SOURCE#>&view_mode=update_firmware&id=[#ID#]" onClick="return confirm('Вы уверены, что хотите обновить KeeneticOS?')" class="btn btn-sm" title="Обновить прошивку"><i class="glyphicon glyphicon-repeat"></i></a>
+		   <a href="?data_source=<#DATA_SOURCE#>&view_mode=update_firmware&id=[#ID#]" onClick="return confirm('<#LANG_KEENETIC_CONFIRM_FIRMWARE_UPDATE#>')" class="btn btn-sm" title="<#LANG_KEENETIC_FIRMWARE_UPDATE#>"><i class="glyphicon glyphicon-repeat"></i></a>
 	[#else UPDATE#][#FIRMWARE#]
 	[#endif UPDATE#]</td>
  <td>[#REQ_PERIOD#]</td>
  <td>[#if STATUS==1#]
-		<span class="label label-success" title="Устройство доступно">ONLINE</span>
+		<span class="label label-success" title="<#LANG_KEENETIC_DEVICE_ONLINE#>">ONLINE</span>
 	[#else#]
-		<span class="label label-danger" title="Устройство недоступно">OFFLINE</span>
+		<span class="label label-danger" title="<#LANG_KEENETIC_DEVICE_OFFLINE#>">OFFLINE</span>
 	[#endif STATUS#]</td>
  <td>[#if INET_STATUS==1#]
-		<span class="label label-success" title="Интернет есть">ONLINE</span>
+		<span class="label label-success" title="<#LANG_KEENETIC_INTERNET_ONLINE#>">ONLINE</span>
 	[#else#]
-		<span class="label label-danger" title="Интернета нет">OFFLINE</span>
+		<span class="label label-danger" title="<#LANG_KEENETIC_INTERNET_OFFLINE#>">OFFLINE</span>
 	[#endif INET_STATUS#]</td>
  <td width="1%" nowrap>
   <div>
   [#if "<#ACTION#>"=="admin"#]
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]" class="btn btn-default" title="Правка"><i class="glyphicon glyphicon-pencil"></i></a>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]&tab=data" class="btn btn-default" title="Устройства"><i class="glyphicon glyphicon glyphicon-list"></i></a>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]&tab=cnct" class="btn btn-default" title="Подключения"><i class="glyphicon glyphicon-th-list"></i></a>
-   <a href="?data_source=<#DATA_SOURCE#>&view_mode=delete_keenetic_routers&id=[#ID#]" onClick="return confirm('Are you sure? Please confirm.')" class="btn btn-default" title="Удалить"><i class="glyphicon glyphicon-remove"></i></a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]" class="btn btn-default" title="<#LANG_KEENETIC_EDIT#>"><i class="glyphicon glyphicon-pencil"></i></a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]&tab=data" class="btn btn-default" title="<#LANG_KEENETIC_TAB_DEVICES#>"><i class="glyphicon glyphicon glyphicon-list"></i></a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=[#ID#]&tab=cnct" class="btn btn-default" title="<#LANG_KEENETIC_TAB_CONNECTIONS#>"><i class="glyphicon glyphicon-th-list"></i></a>
+   <a href="?data_source=<#DATA_SOURCE#>&view_mode=delete_keenetic_routers&id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>')" class="btn btn-default" title="<#LANG_KEENETIC_DELETE#>"><i class="glyphicon glyphicon-remove"></i></a>
   [#endif ACTION#]
   </div>
  </td>

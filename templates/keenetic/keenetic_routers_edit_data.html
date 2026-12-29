@@ -17,9 +17,9 @@
   <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=TITLE"><#LANG_TITLE#></a></br></td>
   <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=MAC">MAC</a><br></td>
   <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=IP">IP</a><br></td>
-  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=STATUS">Статус</a><br></td>
-  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=TYPE_CONNECT">&nbsp;Тип&nbsp;</a><br></td>
-  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=REGISTERED" title="Статус регистрации устройства на роутере">Рег</a><br></td>
+  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=STATUS"><#LANG_KEENETIC_STATUS#></a><br></td>
+  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=TYPE_CONNECT">&nbsp;<#LANG_KEENETIC_TYPE#>&nbsp;</a><br></td>
+  <td><b><a href="?data_source=&view_mode=edit_keenetic_routers&id=<#ID#>&tab=data&sortby=REGISTERED" title="<#LANG_KEENETIC_REGISTERED_HINT#>"><#LANG_KEENETIC_REGISTERED_SHORT#></a><br></td>
   <td><b><#LANG_LINKED_OBJECT#><br></td>
   <td><b><#LANG_LINKED_PROPERTY#><br></td>
   <td><b><#LANG_METHOD#><br></td>
@@ -35,21 +35,21 @@
   [#endif TITLE#]
   <td valign="top">[#MAC#]</td>
   <td valign="top"><a href="http://[#IP#]" target="_blank">[#IP#]</a></td>
-  <td class="text-center">[#if STATUS>0#]<span class="label label-success" title="Статус устройства">ONLINE</span>
-		[#else#]<a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&wol_id=[#ID#]" onclick="return confirm('Отправить пакет WOL?');" class="label label-danger" title="Статус устройства">OFFLINE</a>
+  <td class="text-center">[#if STATUS>0#]<span class="label label-success" title="<#LANG_KEENETIC_DEVICE_STATUS#>">ONLINE</span>
+		[#else#]<a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&wol_id=[#ID#]" onclick="return confirm('<#LANG_KEENETIC_CONFIRM_WOL#>');" class="label label-danger" title="<#LANG_KEENETIC_DEVICE_STATUS#>">OFFLINE</a>
 		[#endif STATUS#]</td>
   <td valign="top" class="text-center">[#if TYPE_CONNECT==0#]<span><b>LAN</b></span>
 		[#else#]<span><b>Wi-Fi</b></span>
 		[#endif TYPE_CONNECT#]</td>
-  <td valign="top" class="text-center">[#if REGISTERED==0#]<a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&register_id=[#ID#]" onClick="return confirm('Зарегистрировать устройство на роутере?');" class="label label-warning" title="Устройство не зарегистрировано"><b>&nbsp;</b></a>
-		[#else#]<span class="label label-success" title="Устройство зарегистрировано">&nbsp;</span>
+  <td valign="top" class="text-center">[#if REGISTERED==0#]<a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&register_id=[#ID#]" onClick="return confirm('<#LANG_KEENETIC_CONFIRM_REGISTER#>');" class="label label-warning" title="<#LANG_KEENETIC_NOT_REGISTERED#>"><b>&nbsp;</b></a>
+		[#else#]<span class="label label-success" title="<#LANG_KEENETIC_REGISTERED#>">&nbsp;</span>
 		[#endif REGISTERED#]</td>
   <td valign="top"><input type="text" name="linked_object[#ID#]" id="linked_object[#ID#]" value="[#LINKED_OBJECT#]"></td>
   <td valign="top"><input type="text" name="linked_property[#ID#]" id="linked_property[#ID#]" value="[#LINKED_PROPERTY#]"></td>
   <td valign="top"><input type="text" name="linked_method[#ID#]" id="linked_method[#ID#]" value="[#LINKED_METHOD#]"></td>
   [#module name="linkedobject" object_field="linked_object<#PROPERTIES.ID#>" property_field="linked_property<#PROPERTIES.ID#>" method_field="linked_method<#PROPERTIES.ID#>" width="150" table_editor="1"#]
   <td valign="top">[#UPDATED#]</td>
-  <td><a href="?data_source=<#DATA_SOURCE#>&view_mode=info_keenetic_devices&id=[#ID#]" class="btn btn-default" title="Информация об устройстве"><i class="glyphicon glyphicon-info-sign"></i></a>
+  <td><a href="?data_source=<#DATA_SOURCE#>&view_mode=info_keenetic_devices&id=[#ID#]" class="btn btn-default" title="<#LANG_KEENETIC_DEVICE_INFO#>"><i class="glyphicon glyphicon-info-sign"></i></a>
    [#if TITLE!='Интернет'#]<a href="?id=<#ID#>&tab=<#TAB#>&view_mode=<#VIEW_MODE#>&delete_id=[#ID#]" onClick="return confirm('<#LANG_ARE_YOU_SURE#>');" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i>[#endif TITLE#]</td>
  </tr>
  [#end PROPERTIES#]
