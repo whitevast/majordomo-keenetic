@@ -21,43 +21,43 @@
 	</script>
 [#endif ERR#]
 <div>
-<a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=<#ROUTER_ID#>&tab=data"class="btn btn-default "><i class="glyphicon glyphicon-backward"></i> Назад</a>
+<a href="?data_source=<#DATA_SOURCE#>&view_mode=edit_keenetic_routers&id=<#ROUTER_ID#>&tab=data"class="btn btn-default "><i class="glyphicon glyphicon-backward"></i> <#LANG_KEENETIC_BACK#></a>
 <br>
 <div class="text-left col-lg-4 text-primary""><h1>[#TITLE#]</h1></div>
 <div class="clearfix hidden-xs hidden-sm"></div>
 </div>
 <div class="col-lg-6">
 [#if HOSTNAME!=""#]
-	<label class="col-lg-4 control-label" for="inputTitle">Имя хоста: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_HOSTNAME#>: </label>
 	<div class="col-lg-8">[#HOSTNAME#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
 [#endif HOSTNAME#]
-	<label class="col-lg-4 control-label" for="inputTitle">Аптайм: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_UPTIME#>: </label>
 	<div class="col-lg-8">[#UPTIME#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
 [#if NAME!=""#]
-	<label class="col-lg-4 control-label" for="inputTitle">Название: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_NAME#>: </label>
 	<div class="col-lg-8">[#NAME#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
-	<label class="col-lg-4 control-label" for="inputTitle">Адрес: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_ADDRESS#>: </label>
 	<div class="col-lg-8">[#ADDRESS#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
 [#else#]
-	<label class="col-lg-4 control-label" for="inputTitle">Принято, мб: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_RX_MB#>: </label>
 	<div class="col-lg-8">[#RXBYTES#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
-	<label class="col-lg-4 control-label" for="inputTitle">Отправлено, мб: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_TX_MB#>: </label>
 	<div class="col-lg-8">[#TXBYTES#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
 	[#if ROUTER!=""#]
 	<div class="text-left"><h4>Wi-Fi</h4></div>
-	<label class="col-lg-4 control-label" for="inputTitle">Подключено через: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_CONNECTED_VIA#>: </label>
 	<div class="col-lg-8">[#ROUTER#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
-	<label class="col-lg-4 control-label" for="inputTitle">Режим: </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_MODE#>: </label>
 	<div class="col-lg-8">[#WIFI_MODE#]</div>
 	<div class="clearfix hidden-xs hidden-sm"></div>
-	<label class="col-lg-4 control-label" for="inputTitle">Уровень сигнала (rssi): </label>
+	<label class="col-lg-4 control-label" for="inputTitle"><#LANG_KEENETIC_RSSI#>: </label>
 	<div class="col-lg-8">[#if RSSI>-70#]<span class="label label-success">
 							[#else#][#if RSSI>-80#]<span class="label label-warning">
 									[#else#][#if RSSI>-90#]<span class="label label-danger">
@@ -69,9 +69,9 @@
 	[#endif ROUTER#]
 [#endif NAME#]
 [#if TITLE!="Интернет"#]
-	<div class="text-left"><h4>Отслеживание</h4></div>
-	<div class="col-lg-2"><b>[#if TRACK==1#]<font color="red">ВКЛЮЧЕНО</font>[#else#]<font color="green">ОТКЛЮЧЕНО</font>[#endif TRACK#]</b></div>
-	<a href="?data_source=<#DATA_SOURCE#>&view_mode=info_keenetic_devices&id=[#ID#]&track_device=[#if TRACK==1#]2[#else#]1[#endif TRACK#]" class="btn btn-default">[#if TRACK==1#]Отключить[#else#]Включить[#endif TRACK#]</i></a>
+	<div class="text-left"><h4><#LANG_KEENETIC_TRACKING#></h4></div>
+	<div class="col-lg-2"><b>[#if TRACK==1#]<font color="red"><#LANG_KEENETIC_TRACKING_ON#></font>[#else#]<font color="green"><#LANG_KEENETIC_TRACKING_OFF#></font>[#endif TRACK#]</b></div>
+	<a href="?data_source=<#DATA_SOURCE#>&view_mode=info_keenetic_devices&id=[#ID#]&track_device=[#if TRACK==1#]2[#else#]1[#endif TRACK#]" class="btn btn-default">[#if TRACK==1#]<#LANG_KEENETIC_TRACKING_DISABLE#>[#else#]<#LANG_KEENETIC_TRACKING_ENABLE#>[#endif TRACK#]</i></a>
 	<div class="clearfix hidden-xs hidden-sm"></div>
 [#endif TITLE#]
 [#if REGISTERED==1#]
@@ -84,7 +84,7 @@
 					[#module name="blockly_code" system_name="keenetic<#ID#>" code_field="code" action=""#]
 					[#if ERRORS#]
 						<div id="error_noty" style="margin-top: 10px;color: #ff574b;border: 1px solid;border-radius: 5px;padding: 5px;background: #ffffff;width: 100%;">
-							<b><#LANG_CODEEDITOR_ERROR_IN_CODE#> -></b> [#ERRORS#] в строке [#ERR_LINE#]
+							<b><#LANG_CODEEDITOR_ERROR_IN_CODE#> -></b> [#ERRORS#] <#LANG_KEENETIC_ON_LINE#> [#ERR_LINE#]
 							<div><#LANG_CODEEDITOR_ERROR_RESTORE_CODE#></div>
 						</div>
 						<textarea id="error_old_code" style="display:none;">[#ERR_OLD_CODE#]</textarea>
@@ -123,7 +123,7 @@
 
 <div class="col-lg-6">
 	[#if LOG!=""#]
-    <label class="col-lg-1 control-label" for="inputTitle">Лог: </label>
+    <label class="col-lg-1 control-label" for="inputTitle"><#LANG_KEENETIC_LOG#>: </label>
 	<div class="clearfix hidden-xs hidden-sm"></div>
     <div class="col-lg-12">[#LOG#]</div>
 	[#endif if LOG#]

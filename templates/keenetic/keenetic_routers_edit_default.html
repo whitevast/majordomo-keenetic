@@ -19,37 +19,37 @@
 	 <div class="col-lg-6"><input class="form-control" id="title" name="title" value="[#TITLE#]" type="text" class="input" [#if ID!=""#]readonly[#endif ID#]></div>
 	 <div class="clearfix hidden-xs hidden-sm"></div>  
 	 <label for="address" class="col-lg-6 control-label">
-	 Адрес роутера:
+	 <#LANG_KEENETIC_ROUTER_ADDRESS#>:
 	 </label>
 	 <div class="col-lg-6"><input class="form-control" id="address" name="address" value="[#ADDRESS#]" type="text" class="input"></div>
 	 <div class="clearfix hidden-xs hidden-sm"></div>  
 	 <label for="login" class="col-lg-6 control-label">
-	 Имя пользователя:
+	 <#LANG_KEENETIC_LOGIN#>:
 	 </label>
 	 <div class="col-lg-6"><input class="form-control" id="login" name="login" value="[#LOGIN#]" type="text" class="input"></div>
 	 <div class="clearfix hidden-xs hidden-sm"></div>  
 	 <label for="password" class="col-lg-6 control-label">
-	 Пароль:
+	 <#LANG_KEENETIC_PASSWORD#>:
 	 </label>
 	 <div class="col-lg-6"><input class="form-control" id="password" name="password" value="[#PASSWORD#]" type="password" class="input"></div>
 	 <div class="clearfix hidden-xs hidden-sm"></div> 
 	 <label for="period" class="col-lg-6 control-label">
-	 Период опроса, секунд:
+	 <#LANG_KEENETIC_POLL_PERIOD#>:
 	 </label>
 	 <div class="col-lg-6"><input class="form-control" id="period" name="period" value="[#if ID=""#]5[#else ID#][#REQ_PERIOD#][#endif ID#]" type="text" class="input"></div>
 	 <div class="clearfix hidden-xs hidden-sm"></div>  
 	 [#if ID!=""#]
 	 <label for="reboot" class="col-lg-6 control-label">
-	 Перезагружать роутер при отсутствии интернета через:
+	 <#LANG_KEENETIC_REBOOT_AFTER#>:
 	 </label>
 	 <br>
 	 <div class="col-lg-6"><input class="form-control" id="reboot" name="reboot" value="[#AUTO_REBOOT#]" type="text" class="input">
-	  <div class="text-center">Cекунд. 0 - не перезагружать.</div>
+	  <div class="text-center"><#LANG_KEENETIC_REBOOT_HINT#></div>
 	 </div>
 	 <br>
      <div class="col-lg-6 ">
 	  <label for="no_update" class="col-lg-6 control-label">
-		<span class='text' data-toggle="tooltip" title="НЕ проверять обновления прошивки">Не проверять обновления прошивки</span>
+		<span class='text' data-toggle="tooltip" title="<#LANG_KEENETIC_NO_UPDATE_HINT#>"><#LANG_KEENETIC_NO_UPDATE#></span>
 		</label>
 		<input type="checkbox" name="no_update" value="1"[#if HREF_FW="1"#]checked[#endif#]> 
 	 </div>
@@ -58,18 +58,18 @@
 </div>
 <div class="col-lg-6">
 [#if ID!=""#]
-  <b>Модель:</b> [#MODEL#]<br>
-  <b>Прошивка:</b> [#FIRMWARE#]<br>
+  <b><#LANG_KEENETIC_MODEL#>:</b> [#MODEL#]<br>
+  <b><#LANG_KEENETIC_FIRMWARE#>:</b> [#FIRMWARE#]<br>
   [#if UPDATE#]
-  <b><span class = "text-danger">Новая прошивка:</span></b> [#NEW_FIRMWARE#] [#if HREF_FW!=""#]<a href="[#HREF_FW#]" target="_blank">Список изменений</a>[#endif HREF_FW#]<br>
+  <b><span class = "text-danger"><#LANG_KEENETIC_NEW_FIRMWARE#>:</span></b> [#NEW_FIRMWARE#] [#if HREF_FW!=""#]<a href="[#HREF_FW#]" target="_blank"><#LANG_KEENETIC_CHANGELOG#></a>[#endif HREF_FW#]<br>
   [#endif UPDATE#]
-  <b>Серийный номер:</b> [#SERIAL#] <br>
-  <b>Системный ID:</b> [#ID#] <br>
-  <b>Статус:</b> [#if STATUS==1#]<span class="label label-success" title="Интернет есть">ONLINE</span>
-				[#else#]<span class="label label-danger" title="Интернета нет">OFFLINE</span>
+  <b><#LANG_KEENETIC_SERIAL#>:</b> [#SERIAL#] <br>
+  <b><#LANG_KEENETIC_SYSTEM_ID#>:</b> [#ID#] <br>
+  <b><#LANG_KEENETIC_STATUS#>:</b> [#if STATUS==1#]<span class="label label-success" title="<#LANG_KEENETIC_INTERNET_ONLINE#>">ONLINE</span>
+				[#else#]<span class="label label-danger" title="<#LANG_KEENETIC_INTERNET_OFFLINE#>">OFFLINE</span>
 				[#endif STATUS#]<br>
-  <b>Интернет:</b> [#if INET_STATUS==1#]<span class="label label-success" title="Устройство доступно">ONLINE</span>
-				[#else#]<span class="label label-danger" title="Устройство недоступно">OFFLINE</span>
+  <b><#LANG_KEENETIC_INTERNET#>:</b> [#if INET_STATUS==1#]<span class="label label-success" title="<#LANG_KEENETIC_DEVICE_ONLINE#>">ONLINE</span>
+				[#else#]<span class="label label-danger" title="<#LANG_KEENETIC_DEVICE_OFFLINE#>">OFFLINE</span>
 				[#endif INET_STATUS#]<br>
 [#endif ID#]
 </div>
